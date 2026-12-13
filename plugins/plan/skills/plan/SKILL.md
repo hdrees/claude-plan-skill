@@ -35,10 +35,11 @@ The following rules are referenced by name throughout this document to avoid rep
 
 ### RULE: Script Path Resolution
 
-This skill's helper scripts (`plan-state.sh`, `plan-list.sh`, `plan-phase-check.sh`) live next to this `SKILL.md` file — but that file can be installed either project-locally (`.claude/skills/plan/`, relative to the current working directory) or globally (`~/.claude/skills/plan/`). Resolve this once at the start of a session and reuse the result:
+This skill's helper scripts (`plan-state.sh`, `plan-list.sh`, `plan-phase-check.sh`) live next to this `SKILL.md` file. Where that is depends on how the skill was installed: as a plugin (in the plugin cache, e.g. `~/.claude/plugins/cache/claude-plan-skill/plan/<version>/skills/plan/`), project-locally (`.claude/skills/plan/`) or globally (`~/.claude/skills/plan/`). Resolve it once at the start of a session and reuse the result:
 
-1. If `.claude/skills/plan/plan-state.sh` exists relative to the current working directory, set `PLAN_SKILL_DIR` to that path.
-2. Otherwise, set `PLAN_SKILL_DIR` to `$HOME/.claude/skills/plan`.
+1. If the harness announced the skill with a line `Base directory for this skill: <dir>`, set `PLAN_SKILL_DIR` to `<dir>`. This is the normal case and always correct.
+2. Otherwise, take the first of these that contains `plan-state.sh`: `.claude/skills/plan` (relative to the current working directory), `$HOME/.claude/skills/plan`, the newest match of `find "$HOME/.claude/plugins/cache" -path '*/skills/plan/plan-state.sh'` (its directory).
+3. If none does, tell the user the helper scripts were not found and stop. Never guess a path.
 
 Every command below invokes scripts as `bash "$PLAN_SKILL_DIR/<script>.sh" ...` — resolve `$PLAN_SKILL_DIR` once, don't hardcode the global path, and don't re-resolve it per command within the same session.
 
@@ -364,7 +365,7 @@ Confirm: "Plan `<slug>` is no longer a draft and can be executed with `/plan nex
 
 ## Git Recommendation
 
-Plans contain internal task descriptions, decisions and open questions — not production code. Add `plans/` to `.gitignore`, unless the project explicitly requires collaborative planning in the repository:
+Plans contain internal task descriptions, decisions and open questions — not production code. Check first whether `plans/` is already ignored (`git check-ignore -v plans/`, which also finds `.git/info/exclude` and a global excludes file). If not, add it to `.gitignore` (or to `.git/info/exclude` to keep it local), unless the project explicitly requires collaborative planning in the repository:
 
 ```
 # .gitignore
