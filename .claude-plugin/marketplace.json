@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Marketplace for the plan skill: a structured planning and execution workflow for software tasks.",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "plugins": [
     {
