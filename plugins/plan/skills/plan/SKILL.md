@@ -1,7 +1,7 @@
 ---
 name: plan
-description: Structured planning and execution workflow for software tasks. Use this skill whenever the user invokes /plan with any subcommand: "new" to create a plan, "next" to work on the next open task, "all" to work through all remaining tasks, "status" to see progress, "list" to see all plans, "refine" to break down a phase, "note" to save a finding, "delete" to remove one specific plan, or "draft"/"undraft" to gate execution. Several subcommands take a plan slug as their first parameter to target a specific plan. Always use this skill when /plan is typed — even if the request seems simple, the skill manages file state that Claude cannot otherwise track.
-argument-hint: "new <description> | list | status [slug] | next [slug] | all [slug] | refine [slug] [phase] | note [slug] <text> | delete [slug] | draft [slug] | undraft [slug]"
+description: Structured planning and execution workflow for software tasks. Use this skill whenever the user invokes /plan with any subcommand: "new" to create a plan, "next-task" to work on the next open task, "next-phase" to finish the current phase, "all" to work through all remaining tasks, "status" to see progress, "list" to see all plans, "refine" to break down a phase, "note" to save a finding, "delete" to remove one specific plan, or "draft"/"undraft" to gate execution. Several subcommands take a plan slug as their first parameter to target a specific plan. Always use this skill when /plan is typed — even if the request seems simple, the skill manages file state that Claude cannot otherwise track.
+argument-hint: "new <description> | list | status [slug] | next-task [slug] | next-phase [slug] | all [slug] | refine [slug] [phase] | note [slug] <text> | delete [slug] | draft [slug] | undraft [slug]"
 ---
 
 # Plan Skill
@@ -45,7 +45,7 @@ Every command below invokes scripts as `bash "$PLAN_SKILL_DIR/<script>.sh" ...` 
 
 ### RULE: Plan Selection
 
-Used by `/plan refine`, `/plan next`, `/plan all`, `/plan status`, `/plan note`, `/plan draft`, `/plan undraft`, `/plan delete` — all of which take an optional `<slug>` as their first parameter.
+Used by `/plan refine`, `/plan next-task`, `/plan next-phase`, `/plan all`, `/plan status`, `/plan note`, `/plan draft`, `/plan undraft`, `/plan delete` — all of which take an optional `<slug>` as their first parameter.
 
 1. → Apply **Script Path Resolution**.
 2. **If `<slug>` is given:** verify `plans/<slug>/plan.md` exists (if not, inform the user and stop). Write `plans/.active` with `<slug>` (overwrite any previous value) — this becomes the new "last used" plan for future parameter-less invocations.
@@ -79,7 +79,7 @@ EOF
 mv "plans/<slug>/.state.json.tmp" "plans/<slug>/.state.json"
 ```
 
-`mv` within the same directory is atomic, so a reader never observes a partial file. Apply this pattern every time `.state.json` is created or updated (`/plan new`, `/plan next`, `/plan all`, `/plan refine`).
+`mv` within the same directory is atomic, so a reader never observes a partial file. Apply this pattern every time `.state.json` is created or updated (`/plan new`, `/plan next-task`, `/plan next-phase`, `/plan all`, `/plan refine`).
 
 ### PATTERN: Metadata Flag Edit
 
@@ -238,9 +238,9 @@ Show the currently active plan and highlight the active task.
 
 ---
 
-### `/plan next`
+### `/plan next-task`
 
-Work on the next open task — this is the core execution command.
+Work on the next open task, then stop — this is the core execution command.
 
 1. → Apply **Plan Selection** to resolve `<slug>`.
    Run: `bash "$PLAN_SKILL_DIR/plan-state.sh" <slug>`
@@ -262,6 +262,21 @@ Work on the next open task — this is the core execution command.
 **How to derive the notes file name:**
 `<task_index>--<phase-slug>--<task-slug>.md`, where `task_index` is the number `plan-state.sh` reported, and `phase-slug`/`task-slug` are the phase heading and task text lowercased, with spaces/special characters replaced by `-`, trimmed to max 40 chars each.
 Example: `task_index=5`, `Phase 2: Implementation`, `Write API endpoint` → `5--phase-2-implementation--write-api-endpoint.md`. The numeric prefix alone already guarantees uniqueness — no collision handling needed.
+
+---
+
+### `/plan next-phase`
+
+Work through the **remaining open tasks of the current phase**, without stopping between tasks, and stop at the end of that phase. "Next" means the phase holding the next open task — the current phase is finished, not skipped.
+
+1. Same as step 1 of `/plan next-task`. Remember the resolved `phase` as the **target phase**.
+2. For each task, run steps 2–5 of `/plan next-task`.
+3. After each task, use the freshly resolved `plan-state.sh` output from step 5 to decide:
+   - `task_index == 0` (no open task left) → stop.
+   - `phase` differs from the target phase → stop; the target phase is complete.
+   - Otherwise continue with that task.
+4. Also stop when a blocker is hit that requires user input.
+5. When done, report: the phase completed (with `done/total` of the whole plan) and the first task of the following phase, or which task blocked and why.
 
 ---
 
@@ -326,9 +341,9 @@ Add a note, question, or finding to the current task's notes file.
 
 ### `/plan draft [slug]`
 
-Mark a plan as a draft so it cannot be executed with `/plan next`.
+Mark a plan as a draft so it cannot be executed with `/plan next-task`, `/plan next-phase` or `/plan all`.
 → Apply **Metadata Flag Edit** with `flag = Draft`, `action = append`.
-Confirm: "Plan `<slug>` is now marked as a draft. `/plan next` is locked until the status is removed with `/plan undraft <slug>`."
+Confirm: "Plan `<slug>` is now marked as a draft. Execution is locked until the status is removed with `/plan undraft <slug>`."
 
 ---
 
@@ -336,7 +351,7 @@ Confirm: "Plan `<slug>` is now marked as a draft. `/plan next` is locked until t
 
 Remove the draft status from a plan, allowing it to be executed again.
 → Apply **Metadata Flag Edit** with `flag = Draft`, `action = remove`.
-Confirm: "Plan `<slug>` is no longer a draft and can be executed with `/plan next`."
+Confirm: "Plan `<slug>` is no longer a draft and can be executed again."
 
 ---
 

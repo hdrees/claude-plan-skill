@@ -21,7 +21,8 @@ Once installed, use the `/plan` command with a subcommand:
 - `/plan new <description>` — create a new plan
 - `/plan list` — list all plans
 - `/plan status [slug]` — show progress
-- `/plan next [slug]` — work on the next open task
+- `/plan next-task [slug]` — work on the next open task
+- `/plan next-phase [slug]` — finish the current phase, then stop
 - `/plan all [slug]` — work through all remaining tasks
 - `/plan refine [slug] [phase]` — break down a phase
 - `/plan note [slug] <text>` — save a finding
